@@ -28,6 +28,7 @@ bool exists_holder(holder_t *handle, holder_t holder) {
     }
     return false;
 }
+
 void insert_holder(holder_t **handle, holder_t holder) {
     /*
      * Allocate a new holder_t node, copy holder.thread and holder.prio
@@ -38,9 +39,9 @@ void insert_holder(holder_t **handle, holder_t holder) {
         return;
     }
     node->thread = holder.thread;
-    node->prio = holder.prio;
-    node->next = *handle;
-    *handle = node;
+    node->prio   = holder.prio;
+    node->next   = *handle;
+    *handle      = node;
 }
 
 void remove_holder(holder_t **handle, holder_t holder) {
@@ -51,7 +52,7 @@ void remove_holder(holder_t **handle, holder_t holder) {
     while (*handle != NULL) {
         if (pthread_equal((*handle)->thread, holder.thread)) {
             holder_t *node = *handle;
-            *handle = node->next;
+            *handle        = node->next;
             free(node);
             return;
         }
@@ -82,6 +83,7 @@ tprio_t get_min_prio(holder_t *handle) {
     }
     return min;
 }
+
 void set_holders_prio(holder_t *handle, tprio_t prio) {
     /*
      * Walk the list and call set_prio(node->thread, prio) for each node.

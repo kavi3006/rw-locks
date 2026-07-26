@@ -30,8 +30,8 @@ bool lock_create(lock_t *lock) {
     }
     lock->readers = NULL;
     lock->writers = NULL;
-    lock->lprio = -9999;
-    lock->lstate = FREE;
+    lock->lprio   = -9999;
+    lock->lstate  = FREE;
     return true;
 }
 
@@ -61,19 +61,17 @@ bool lock(lock_t *lock, lstate_t type) {
         return false;
     }
 
-    pthread_t self = curr_thread();
-    tprio_t prio = get_prio(self);
-    holder_t holder = {.thread = self, .prio = prio, .next = NULL};
+    pthread_t self   = curr_thread();
+    tprio_t   prio   = get_prio(self);
+    holder_t  holder = {.thread = self, .prio = prio, .next = NULL};
 
     pthread_mutex_lock(&lock->mutex);
-    if (exists_holder(lock->readers, holder) ||
-        exists_holder(lock->writers, holder)) {
+    if (exists_holder(lock->readers, holder) || exists_holder(lock->writers, holder)) {
         pthread_mutex_unlock(&lock->mutex);
         return false;
     }
 
-    while ((type == READ && lock->lstate == WRITE) ||
-           (type == WRITE && lock->lstate != FREE)) {
+    while ((type == READ && lock->lstate == WRITE) || (type == WRITE && lock->lstate != FREE)) {
         if (prio > lock->lprio) {
             lock->lprio = prio;
             set_holders_prio(lock->readers, prio);
@@ -111,9 +109,8 @@ bool try_lock(lock_t *descriptor, lstate_t type) {
     }
 
     pthread_mutex_lock(&descriptor->mutex);
-    bool available = type == READ ?
-        (descriptor->lstate == FREE || descriptor->lstate == READ) :
-        descriptor->lstate == FREE;
+    bool available = type == READ ? (descriptor->lstate == FREE || descriptor->lstate == READ)
+                                  : descriptor->lstate == FREE;
     pthread_mutex_unlock(&descriptor->mutex);
 
     return available && lock(descriptor, type);
@@ -165,8 +162,7 @@ bool unlock(lock_t *lock) {
         pthread_cond_signal(&lock->cond);
     }
 
-    lock->lprio = max_prio(get_max_prio(lock->readers),
-                            get_max_prio(lock->writers));
+    lock->lprio = max_prio(get_max_prio(lock->readers), get_max_prio(lock->writers));
     set_holders_prio(lock->readers, lock->lprio);
     set_holders_prio(lock->writers, lock->lprio);
     pthread_mutex_unlock(&lock->mutex);
@@ -203,8 +199,8 @@ bool lock_destroy(lock_t *lock) {
     }
     lock->readers = NULL;
     lock->writers = NULL;
-    lock->lprio = -9999;
-    lock->lstate = FREE;
+    lock->lprio   = -9999;
+    lock->lstate  = FREE;
     pthread_cond_broadcast(&lock->cond);
     pthread_mutex_unlock(&lock->mutex);
     pthread_cond_destroy(&lock->cond);
