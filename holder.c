@@ -6,7 +6,7 @@
 
 int count_holders(holder_t *handle) {
     /*
-     * TODO: Walk the linked list starting at handle and return the number
+     * Walk the linked list starting at handle and return the number
      * of nodes. Return 0 for an empty list.
      */
     int count = 0;
@@ -18,7 +18,7 @@ int count_holders(holder_t *handle) {
 
 bool exists_holder(holder_t *handle, holder_t holder) {
     /*
-     * TODO: Return true if a node whose thread field equals holder.thread
+     * Return true if a node whose thread field equals holder.thread
      * exists in the list. Match on thread identity only (not priority).
      */
     for (; handle != NULL; handle = handle->next) {
@@ -30,7 +30,7 @@ bool exists_holder(holder_t *handle, holder_t holder) {
 }
 void insert_holder(holder_t **handle, holder_t holder) {
     /*
-     * TODO: Allocate a new holder_t node, copy holder.thread and holder.prio
+     * Allocate a new holder_t node, copy holder.thread and holder.prio
      * into it, and prepend it to the list pointed to by *handle.
      */
     holder_t *node = malloc(sizeof(*node));
@@ -45,7 +45,7 @@ void insert_holder(holder_t **handle, holder_t holder) {
 
 void remove_holder(holder_t **handle, holder_t holder) {
     /*
-     * TODO: Find the node whose thread field equals holder.thread, remove it
+     * Find the node whose thread field equals holder.thread, remove it
      * from the list, and free it. Do nothing if no such node exists.
      */
     while (*handle != NULL) {
@@ -61,7 +61,7 @@ void remove_holder(holder_t **handle, holder_t holder) {
 
 tprio_t get_max_prio(holder_t *handle) {
     /*
-     * TODO: Walk the list, call get_prio() on each node's thread, and return
+     * Walk the list, call get_prio() on each node's thread, and return
      * the highest value found. Return -9999 for an empty list.
      */
     tprio_t max = -9999;
@@ -73,7 +73,7 @@ tprio_t get_max_prio(holder_t *handle) {
 
 tprio_t get_min_prio(holder_t *handle) {
     /*
-     * TODO: Walk the list, call get_prio() on each node's thread, and return
+     * Walk the list, call get_prio() on each node's thread, and return
      * the lowest value found. Return 9999 for an empty list.
      */
     tprio_t min = 9999;
@@ -84,7 +84,7 @@ tprio_t get_min_prio(holder_t *handle) {
 }
 void set_holders_prio(holder_t *handle, tprio_t prio) {
     /*
-     * TODO: Walk the list and call set_prio(node->thread, prio) for each node.
+     * Walk the list and call set_prio(node->thread, prio) for each node.
      */
     for (; handle != NULL; handle = handle->next) {
         set_prio(handle->thread, prio);
@@ -93,7 +93,7 @@ void set_holders_prio(holder_t *handle, tprio_t prio) {
 
 tprio_t get_holders_prio(holder_t *handle, holder_t holder) {
     /*
-     * TODO: Find the node whose thread field equals holder.thread and return
+     * Find the node whose thread field equals holder.thread and return
      * its stored prio field. Return 0 if no matching node is found.
      *
      * Note: this returns the *stored* priority (the value recorded when the

@@ -8,7 +8,7 @@
 
 bool lock_create(lock_t *lock) {
     /*
-     * TODO: Initialize all fields of the lock.
+     * Initialize all fields of the lock.
      *
      * Requirements:
      *   - Return false if lock is NULL.
@@ -18,12 +18,26 @@ bool lock_create(lock_t *lock) {
      *   - Set lock->lstate to FREE.
      *   - Return true on success.
      */
-    return false;
+    if (lock == NULL) {
+        return false;
+    }
+    if (pthread_mutex_init(&lock->mutex, NULL) != 0) {
+        return false;
+    }
+    if (pthread_cond_init(&lock->cond, NULL) != 0) {
+        pthread_mutex_destroy(&lock->mutex);
+        return false;
+    }
+    lock->readers = NULL;
+    lock->writers = NULL;
+    lock->lprio = -9999;
+    lock->lstate = FREE;
+    return true;
 }
 
 bool lock(lock_t *lock, lstate_t type) {
     /*
-     * TODO: Acquire the lock in READ or WRITE mode (blocking).
+     * Acquire the lock in READ or WRITE mode (blocking).
      *
      * Requirements:
      *   - Return false if type is invalid (use isbadtype()).
@@ -43,12 +57,48 @@ bool lock(lock_t *lock, lstate_t type) {
      *
      * Hint: use pthread_cond_wait(&lock->cond, &lock->mutex) to block.
      */
-    return false;
+    if (lock == NULL || isbadtype(type)) {
+        return false;
+    }
+
+    pthread_t self = curr_thread();
+    tprio_t prio = get_prio(self);
+    holder_t holder = {.thread = self, .prio = prio, .next = NULL};
+
+    pthread_mutex_lock(&lock->mutex);
+    if (exists_holder(lock->readers, holder) ||
+        exists_holder(lock->writers, holder)) {
+        pthread_mutex_unlock(&lock->mutex);
+        return false;
+    }
+
+    while ((type == READ && lock->lstate == WRITE) ||
+           (type == WRITE && lock->lstate != FREE)) {
+        if (prio > lock->lprio) {
+            lock->lprio = prio;
+            set_holders_prio(lock->readers, prio);
+            set_holders_prio(lock->writers, prio);
+        }
+        pthread_cond_wait(&lock->cond, &lock->mutex);
+    }
+
+    if (type == READ) {
+        insert_holder(&lock->readers, holder);
+        lock->lstate = READ;
+    } else {
+        insert_holder(&lock->writers, holder);
+        lock->lstate = WRITE;
+    }
+    if (lock->lprio > prio) {
+        set_prio(self, lock->lprio);
+    }
+    pthread_mutex_unlock(&lock->mutex);
+    return true;
 }
 
 bool try_lock(lock_t *descriptor, lstate_t type) {
     /*
-     * TODO: Non-blocking attempt to acquire the lock.
+     * Non-blocking attempt to acquire the lock.
      *
      * Requirements:
      *   - READ:  succeed (call lock()) only if lstate is FREE or READ.
@@ -56,12 +106,22 @@ bool try_lock(lock_t *descriptor, lstate_t type) {
      *   - Return false immediately (without blocking) if the lock cannot be
      *     granted right now.
      */
-    return false;
+    if (descriptor == NULL || isbadtype(type)) {
+        return false;
+    }
+
+    pthread_mutex_lock(&descriptor->mutex);
+    bool available = type == READ ?
+        (descriptor->lstate == FREE || descriptor->lstate == READ) :
+        descriptor->lstate == FREE;
+    pthread_mutex_unlock(&descriptor->mutex);
+
+    return available && lock(descriptor, type);
 }
 
 bool unlock(lock_t *lock) {
     /*
-     * TODO: Release the lock held by the calling thread.
+     * Release the lock held by the calling thread.
      *
      * Requirements:
      *   - Return false if the calling thread is not in readers or writers.
@@ -77,12 +137,45 @@ bool unlock(lock_t *lock) {
      *     set_holders_prio().
      *   - Return true on success.
      */
-    return false;
+    if (lock == NULL) {
+        return false;
+    }
+
+    holder_t holder = {.thread = curr_thread(), .prio = 0, .next = NULL};
+    pthread_mutex_lock(&lock->mutex);
+
+    holder_t **holders = NULL;
+    if (exists_holder(lock->readers, holder)) {
+        holders = &lock->readers;
+    } else if (exists_holder(lock->writers, holder)) {
+        holders = &lock->writers;
+    } else {
+        pthread_mutex_unlock(&lock->mutex);
+        return false;
+    }
+
+    tprio_t prio = get_holders_prio(*holders, holder);
+    remove_holder(holders, holder);
+    if (prio != lock->lprio) {
+        set_prio(holder.thread, prio);
+    }
+
+    if (count_holders(lock->readers) == 0 && count_holders(lock->writers) == 0) {
+        lock->lstate = FREE;
+        pthread_cond_signal(&lock->cond);
+    }
+
+    lock->lprio = max_prio(get_max_prio(lock->readers),
+                            get_max_prio(lock->writers));
+    set_holders_prio(lock->readers, lock->lprio);
+    set_holders_prio(lock->writers, lock->lprio);
+    pthread_mutex_unlock(&lock->mutex);
+    return true;
 }
 
 bool lock_destroy(lock_t *lock) {
     /*
-     * TODO: Destroy the lock and release all resources.
+     * Destroy the lock and release all resources.
      *
      * Requirements:
      *   - Hold lock->mutex while cleaning up holder lists.
@@ -93,5 +186,28 @@ bool lock_destroy(lock_t *lock) {
      *   - Destroy lock->cond and lock->mutex (in that order, after unlocking).
      *   - Return true on success.
      */
-    return false;
+    if (lock == NULL) {
+        return false;
+    }
+
+    pthread_mutex_lock(&lock->mutex);
+    while (lock->readers != NULL) {
+        holder_t holder = *lock->readers;
+        set_prio(holder.thread, holder.prio);
+        remove_holder(&lock->readers, holder);
+    }
+    while (lock->writers != NULL) {
+        holder_t holder = *lock->writers;
+        set_prio(holder.thread, holder.prio);
+        remove_holder(&lock->writers, holder);
+    }
+    lock->readers = NULL;
+    lock->writers = NULL;
+    lock->lprio = -9999;
+    lock->lstate = FREE;
+    pthread_cond_broadcast(&lock->cond);
+    pthread_mutex_unlock(&lock->mutex);
+    pthread_cond_destroy(&lock->cond);
+    pthread_mutex_destroy(&lock->mutex);
+    return true;
 }
